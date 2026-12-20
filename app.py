@@ -2,8 +2,10 @@ import ast
 import html
 import inspect
 import re
+import tempfile
 from pathlib import Path
 
+import gdown
 import pandas as pd
 import streamlit as st
 
@@ -17,6 +19,7 @@ st.set_page_config(
 DATA_DIR = Path(__file__).parent
 RULES_FILE = DATA_DIR / "association_rules_evaluation.csv"
 PURCHASE_FILE = DATA_DIR / "purchase_data.csv"
+PURCHASE_DRIVE_ID = "1T_253iCs2B-RGtTHCXZXO0zaLAIv59Dr"
 PAGE_SIZE = 12
 # the "full width" argument was renamed in newer Streamlit versions
 BTN_KW = ({"width": "stretch"} if "width" in inspect.signature(st.button).parameters
@@ -290,13 +293,34 @@ def parse_itemset(value):
 
 @st.cache_data
 def load_data():
-    if not RULES_FILE.exists() or not PURCHASE_FILE.exists():
+    # The association-rules file stays in the GitHub repository.
+    if not RULES_FILE.exists():
         raise FileNotFoundError(
-            "Keep association_rules_evaluation.csv and purchase_data.csv in the same folder as app.py."
+            "association_rules_evaluation.csv was not found. "
+            "Upload this smaller file to the same GitHub folder as app.py."
         )
 
+    # Download the large purchase dataset from Google Drive only when needed.
+    # Streamlit caches this function, so it will not download the file on every rerun.
+    if not PURCHASE_FILE.exists():
+        download_path = Path(tempfile.gettempdir()) / "purchase_data.csv"
+        downloaded = gdown.download(
+            id=PURCHASE_DRIVE_ID,
+            output=str(download_path),
+            quiet=False,
+            fuzzy=True,
+        )
+        if not downloaded or not download_path.exists() or download_path.stat().st_size == 0:
+            raise RuntimeError(
+                "Could not download purchase_data.csv from Google Drive. "
+                "Make sure the file is shared as 'Anyone with the link' (Viewer)."
+            )
+        purchase_path = download_path
+    else:
+        purchase_path = PURCHASE_FILE
+
     rules = pd.read_csv(RULES_FILE)
-    purchases = pd.read_csv(PURCHASE_FILE, low_memory=False)
+    purchases = pd.read_csv(purchase_path, low_memory=False)
 
     needed_rules = {"antecedents", "consequents", "support", "confidence", "lift"}
     needed_data = {"StockCode", "Description", "UnitPrice"}
