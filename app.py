@@ -308,7 +308,6 @@ def load_data():
             id=PURCHASE_DRIVE_ID,
             output=str(download_path),
             quiet=False,
-            fuzzy=True,
         )
         if not downloaded or not download_path.exists() or download_path.stat().st_size == 0:
             raise RuntimeError(
