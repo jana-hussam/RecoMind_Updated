@@ -17,9 +17,12 @@ st.set_page_config(
 )
 
 DATA_DIR = Path(__file__).parent
-RULES_FILE = DATA_DIR / "association_rules_evaluation.csv"
-PURCHASE_FILE = DATA_DIR / "purchase_data.csv"
-PURCHASE_DRIVE_ID = "1T_253iCs2B-RGtTHCXZXO0zaLAIv59Dr"
+RULES_FILE = DATA_DIR / "association_rules_evaluation (1).csv"
+PURCHASE_FILE = DATA_DIR / "purchase_data (1).csv"
+
+# Google Drive source for the purchase dataset
+PURCHASE_DRIVE_ID = "1ubAWwdDpc_CpmRoH4Hl6JR379C8k3Bn_"
+
 PAGE_SIZE = 12
 # the "full width" argument was renamed in newer Streamlit versions
 BTN_KW = ({"width": "stretch"} if "width" in inspect.signature(st.button).parameters
@@ -293,30 +296,28 @@ def parse_itemset(value):
 
 @st.cache_data
 def load_data():
-    # The association-rules file stays in the GitHub repository.
     if not RULES_FILE.exists():
         raise FileNotFoundError(
-            "association_rules_evaluation.csv was not found. "
-            "Upload this smaller file to the same GitHub folder as app.py."
+            "The file 'association_rules_evaluation (1).csv' must be in the same folder as app.py."
         )
 
-    # Download the large purchase dataset from Google Drive only when needed.
-    # Streamlit caches this function, so it will not download the file on every rerun.
-    if not PURCHASE_FILE.exists():
-        download_path = Path(tempfile.gettempdir()) / "purchase_data.csv"
-        downloaded = gdown.download(
-            id=PURCHASE_DRIVE_ID,
-            output=str(download_path),
-            quiet=False,
-        )
-        if not downloaded or not download_path.exists() or download_path.stat().st_size == 0:
-            raise RuntimeError(
-                "Could not download purchase_data.csv from Google Drive. "
-                "Make sure the file is shared as 'Anyone with the link' (Viewer)."
+    # Prefer a local purchase CSV; otherwise download it from Google Drive.
+    purchase_path = PURCHASE_FILE
+    if not purchase_path.exists():
+        purchase_path = Path(tempfile.gettempdir()) / "recomind_purchase_data.csv"
+        try:
+            downloaded = gdown.download(
+                id=PURCHASE_DRIVE_ID,
+                output=str(purchase_path),
+                quiet=False,
             )
-        purchase_path = download_path
-    else:
-        purchase_path = PURCHASE_FILE
+            if not downloaded or not purchase_path.exists() or purchase_path.stat().st_size == 0:
+                raise RuntimeError("Google Drive did not return a valid CSV file.")
+        except Exception as exc:
+            raise RuntimeError(
+                "Could not download the purchase dataset from Google Drive. "
+                "Make sure the file is shared as 'Anyone with the link – Viewer'."
+            ) from exc
 
     rules = pd.read_csv(RULES_FILE)
     purchases = pd.read_csv(purchase_path, low_memory=False)
